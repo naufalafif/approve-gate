@@ -1,6 +1,6 @@
 // Test double for the Android app: same protocol, software key, no fingerprint.
 //   fakephone <pairlink> <statefile> pair
-//   fakephone <statefile> serve approve|deny|badsig|ignore   (handles one request, then exits)
+//   fakephone <statefile> serve approve|yes|deny|badsig|ignore   (handles one request, then exits)
 import CryptoKit
 import Foundation
 
@@ -52,6 +52,9 @@ if a.count == 4 && a[3] == "pair" {
             let other = P256.Signing.PrivateKey()
             let sig = try! other.signature(for: Data(SHA256.hash(data: plain))).derRepresentation.base64EncodedString()
             await post(st, ["type": "response", "id": id, "decision": "approve", "sig": sig])
+        case "yes":
+            // A Claude permission prompt: plain yes, no signature (what the app sends for kind "permission").
+            await post(st, ["type": "response", "id": id, "decision": "approve"])
         case "deny":
             await post(st, ["type": "response", "id": id, "decision": "deny"])
         default: break

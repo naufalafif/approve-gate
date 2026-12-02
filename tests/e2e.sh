@@ -340,6 +340,40 @@ pkill -f "$sysbin _helper"; sleep 0.3; rm -f "$work/config/helper.sock"
 cp "$work/rules.saved" "$sys/rules.json"
 [ "$fail" = 0 ] || { echo "--- helper log:"; cat "$work/helper.log"; echo "--- phone reasons:"; grep -o "\"reason\":\"[^\"]*" "$work/phone.log" | tail -5; for f in h1 h1b h1c h2 h3 h4 h5; do echo "--- $f:"; cat "$work/$f.out"; done; }
 
+# Claude permission prompts (PermissionRequest hook): plain Yes / No on the phone, no signature.
+perm() { printf '%s' "$1" | "$bin" permission-hook 2>"$work/perm.err"; }
+bashreq='{"session_id":"e2e","cwd":"/tmp","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"touch /tmp/e2e-perm"}}'
+serve yes
+out=$(perm "$bashreq")
+check "permission: phone Yes allows, phone saw the tool and command" "allow yes yes" "$(jq -r .hookSpecificOutput.decision.behavior <<<"$out") $(yn grep -q '"kind":"permission"' "$work/phone.log") $(yn grep -q 'touch \\/tmp\\/e2e-perm\|touch /tmp/e2e-perm' "$work/phone.log")"
+serve deny
+out=$(perm "$bashreq")
+check "permission: phone No denies" "deny" "$(jq -r .hookSpecificOutput.decision.behavior <<<"$out")"
+serve ignore
+out=$(APPROVE_TIMEOUT=10 perm "$bashreq"); rc=$?
+check "permission: no answer prints nothing, so Claude shows its own dialog" "0 empty" "$rc $( [ -z "$out" ] && echo empty || echo "$out")"
+out=$(APPROVE_NO_MAC='' APPROVE_TEST_MAC=deny perm "$bashreq")
+check "permission: Mac No denies, and the Mac was shown the command" "deny yes" "$(jq -r .hookSpecificOutput.decision.behavior <<<"$out") $(yn grep -q 'TESTMAC Claude wants to use Bash | touch /tmp/e2e-perm' "$work/perm.err")"
+out=$(perm '{"session_id":"e2e","tool_name":"AskUserQuestion","tool_input":{"questions":[]}}'); rc=$?
+check "permission: questions and plans stay with Claude (no output, instant)" "0 empty" "$rc $( [ -z "$out" ] && echo empty || echo "$out")"
+out=$(perm 'not json'); rc=$?
+check "permission: bad input prints nothing" "0 empty" "$rc $( [ -z "$out" ] && echo empty || echo "$out")"
+serve deny
+out=$(perm '{"session_id":"e2e","tool_name":"mcp__notes__create_note","tool_input":{"folder":"inbox","title":"hello"}}')
+check "permission: MCP tools show a readable name and their arguments" "yes yes" "$(yn grep -q '"cli":"notes create_note"' "$work/phone.log") $(yn grep -q 'folder: inbox' "$work/phone.log")"
+# A plain yes (no signature) never approves a gated CLI: those still need the fingerprint signature.
+serve yes
+out=$(APPROVE_TIMEOUT=10 run charges create 2>&1); rc=$?
+check "permission: an unsigned yes does not approve a gated CLI call" "yes no" "$(yn test "$rc" -ne 0) $(yn grep -q 'REAL ran' <<<"$out")"
+# Answered in Claude's own dialog: the tool result lands in the transcript, the hook stops quietly.
+serve ignore
+: > "$work/transcript.jsonl"
+( sleep 3; echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"x"}]}}' >> "$work/transcript.jsonl" ) &
+t0=$(date +%s)
+out=$(APPROVE_TIMEOUT=60 perm "{\"session_id\":\"e2e\",\"transcript_path\":\"$work/transcript.jsonl\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}")
+check "permission: answered in Claude stops the hook quietly within seconds" "empty yes yes" "$( [ -z "$out" ] && echo empty || echo "$out") $(yn test $(( $(date +%s) - t0 )) -lt 10) $(yn grep -q 'decision=answered-in-claude' "$work/config/approve.log")"
+check "permission: answers are logged" "yes yes" "$(yn grep -q 'cli=claude:Bash decision=approved via=phone' "$work/config/approve.log") $(yn grep -q 'cli=claude:Bash decision=denied via=mac' "$work/config/approve.log")"
+
 # Changing the pairing needs an approval.
 serve deny
 APPROVE_TEST_TERMINAL=1 "$bin" pair --link --server "$server" > "$work/repair.out" 2>&1; rc=$?

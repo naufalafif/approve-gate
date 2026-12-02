@@ -143,6 +143,13 @@ flowchart LR
     H -->|"everything else"| G["→ Approve Gate as usual"]
 ```
 
+Claude Code's own "allow this tool?" prompts can come to the same place. `approve permission-hook`
+sends each one to the phone and a Mac dialog as plain **Yes / No**, with no fingerprint, so you
+answer everything in one app. Claude's own dialog stays open too: answer wherever is closer, and
+the other one clears. No answer in time, or no paired phone, and nothing changes. Questions and
+plans (AskUserQuestion, plan approval) stay in Claude. A gated CLI that the allowed tool then runs
+still asks for your fingerprint as usual. `approve hook install` turns both hooks on.
+
 ## 6. Get started
 
 ```bash

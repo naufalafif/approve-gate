@@ -10,6 +10,7 @@ protocol, what it does and does not protect against, every command, and the chec
 | Mac program | `mac/*.swift` → `~/bin/approve` | One binary: the approval (Touch ID and the phone), the CLI wrapper, pairing, and the Claude Code hook |
 | Wrapped CLIs | `~/.local/bin/touchid-wrap/<cli>` → `~/bin/approve` | Symlinks. Called as `vault`, `hcloud` and so on, `approve` checks the rules, asks if needed, then runs the real CLI (the next one on `PATH`) |
 | Rules | `mac/rules.example.json` → `~/.config/approve-gate/rules.json` | Which calls are free per CLI, which targets count as production, and the hcloud contexts the hook protects |
+| Claude permission prompts | `approve permission-hook` (PermissionRequest) | Sends Claude's own allow/deny prompts to the phone and a Mac dialog as plain Yes / No (no fingerprint); no answer means Claude's dialog decides. Phone answers are sealed with the pairing key; a gated CLI still needs a signed approval |
 | Claude Code hook | `approve hook` (PreToolUse, Bash) | Blocks destructive hcloud verbs on production contexts, direct Hetzner API calls and `HCLOUD_TOKEN=`; asks before package installs |
 | Android app | `android/` (Kotlin, minSdk 30) | Listens for requests, shows them after unlock, signs approvals with a fingerprint-bound key |
 | Fake phone | `tools/fakephone.swift` | Same protocol with a software key, for tests |
@@ -134,7 +135,7 @@ approve unpair          # terminal only; needs an approval while a phone is pair
 approve check hcloud server list                      # free or gated, runs nothing
 approve request --cli vault -- kv put secret/x a=b    # exit 0 approved, 1 denied, 2 no answer, 3 Touch ID unavailable (unpaired)
 approve link [DIR]      # (re)create the CLI symlinks, default ~/.local/bin/touchid-wrap; removes links of commands no longer gated
-approve hook install    # turn the Claude Code hook on in ~/.claude/settings.json
+approve hook install    # turn the Claude Code hooks on in ~/.claude/settings.json (commands + permission prompts)
 ```
 
 Everything the Settings window changes also works from the command line, so you can ask an agent to

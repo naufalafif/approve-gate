@@ -122,12 +122,13 @@ class RelayService : Service() {
             val pi = PendingIntent.getActivity(ctx, notifId(id), intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val prod = req.optBoolean("production")
-            val title = (if (prod) "PRODUCTION · " else "") + "Approve ${req.optString("cli")}?"
+            val perm = req.optString("kind") == "permission"
+            val title = if (perm) "Allow ${req.optString("cli")}?" else (if (prod) "PRODUCTION · " else "") + "Approve ${req.optString("cli")}?"
             // No command or reason here: Android may show notification text on the lock screen
             // whatever the app asks, and commands can hold secrets. They show after unlock.
             val body = buildString {
                 if (req.optString("target").isNotEmpty()) append("Target: ").append(req.optString("target")).append("\n")
-                append("From: ").append(req.optString("caller")).append("\nTap to review the command.")
+                append("From: ").append(req.optString("caller")).append(if (perm) "\nTap to answer Yes or No." else "\nTap to review the command.")
             }
             val timeout = req.optLong("expiresAt") * 1000 - System.currentTimeMillis()
             val pub = NotificationCompat.Builder(ctx, CH_REQUEST).setSmallIcon(R.drawable.ic_stat)
@@ -136,7 +137,7 @@ class RelayService : Service() {
                 .setSmallIcon(R.drawable.ic_stat)
                 .setColor(if (prod) 0xFFC62828.toInt() else 0xFF6B3FD4.toInt())
                 .setContentTitle(title)
-                .setContentText("Tap to review the command")
+                .setContentText(if (perm) "Tap to answer Yes or No" else "Tap to review the command")
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_CALL)

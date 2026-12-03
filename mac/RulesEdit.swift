@@ -450,6 +450,12 @@ func runHookInstall() -> Never {
             && (($0["hooks"] as? [[String: Any]]) ?? []).contains { ($0["command"] as? String)?.hasSuffix("approve hook") == true } }
         if !has { pre.append(["matcher": matcher, "hooks": [["type": "command", "command": "~/bin/approve hook"]]]); added.append(matcher) }
     }
+    var perm = hooks["PermissionRequest"] as? [[String: Any]] ?? []
+    if !perm.contains(where: { (($0["hooks"] as? [[String: Any]]) ?? []).contains { ($0["command"] as? String)?.hasSuffix("approve permission-hook") == true } }) {
+        perm.append(["matcher": "*", "hooks": [["type": "command", "command": "~/bin/approve permission-hook", "timeout": 330]]])
+        hooks["PermissionRequest"] = perm
+        added.append("Claude permission prompts")
+    }
     if added.isEmpty { print("The hook is already on in \(path)."); exit(0) }
     hooks["PreToolUse"] = pre
     root["hooks"] = hooks

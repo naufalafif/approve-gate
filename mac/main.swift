@@ -12,7 +12,8 @@
 //   approve rules show|add|remove|disable|enable|ask|free|gated-arg|timeout|ask-on-mac|production|relay|install
 //                                        read or change the rules (`approve rules help`); changes go
 //                                        through the admin prompt in system mode, a terminal in user mode
-//   approve hook install                 turn the Claude Code hook on in ~/.claude/settings.json
+//   approve hook install                 turn the Claude Code hooks on in ~/.claude/settings.json
+//   approve permission-hook              Claude Code PermissionRequest hook: Yes / No on the phone and Mac
 //   approve setup                        root-owned install or update (after brew install/upgrade)
 //   approve --version
 //
@@ -79,6 +80,8 @@ case "check":
 case "hook":
     if argv.first == "install" { runHookInstall() }
     runHook(argv)
+case "permission-hook":
+    await runPermissionHook()
 case "link":
     guard let rules = loadRules() else { die("no rules at \(rulesPath); copy mac/rules.example.json there first") }
     linkCLIs(argv.first ?? defaultLinkDir, rules)

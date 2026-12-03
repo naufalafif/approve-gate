@@ -69,14 +69,16 @@ class ApproveActivity : AppCompatActivity() {
         val c = this
         val col = Ui.column(c)
         val prod = req.optBoolean("production")
+        val perm = isPermission()
 
         if (prod) col.addView(Ui.badge(c, "PRODUCTION", Ui.DANGER), Ui.lp(c, width = LinearLayout.LayoutParams.WRAP_CONTENT))
-        col.addView(Ui.text(c, "Approve ${req.optString("cli")}?", 28f, bold = true), Ui.lp(c, top = if (prod) 12 else 0))
+        val heading = if (perm) "Allow ${req.optString("cli")}?" else "Approve ${req.optString("cli")}?"
+        col.addView(Ui.text(c, heading, 28f, bold = true), Ui.lp(c, top = if (prod) 12 else 0))
         req.optString("target").takeIf { it.isNotBlank() }?.let {
             col.addView(Ui.text(c, it, 15f, if (prod) Ui.DANGER else Ui.MUTED, bold = prod), Ui.lp(c, top = 4))
         }
 
-        col.addView(Ui.label(c, "Command"))
+        col.addView(Ui.label(c, if (perm) "Claude wants to" else "Command"))
         val cmd = Ui.card(c, if (prod) Ui.DANGER_SURFACE else Ui.SURFACE)
         cmd.addView(Ui.text(c, req.optString("command"), 15f, mono = true).apply { setTextIsSelectable(true) })
         col.addView(cmd)
@@ -111,11 +113,18 @@ class ApproveActivity : AppCompatActivity() {
         status = Ui.text(c, "", 17f, bold = true).apply { gravity = Gravity.CENTER; visibility = android.view.View.GONE }
         bar.addView(status, Ui.lp(c, top = 12))
         buttons = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL }
-        buttons.addView(Ui.button(c, "Deny", false) { deny() }, Ui.lp(c, weight = 1f).apply { marginEnd = Ui.dp(c, 12) })
-        buttons.addView(Ui.button(c, "Approve", true) { approve() }, Ui.lp(c, weight = 1.6f))
+        buttons.addView(Ui.button(c, if (perm) "No" else "Deny", false) { deny() }, Ui.lp(c, weight = 1f).apply { marginEnd = Ui.dp(c, 12) })
+        buttons.addView(Ui.button(c, if (perm) "Yes" else "Approve", true) { if (perm) yes() else approve() }, Ui.lp(c, weight = 1.6f))
         bar.addView(buttons, Ui.lp(c, top = 12))
 
         Ui.screen(this, col, bar)
+    }
+
+    /** A Claude permission prompt: plain Yes / No, no fingerprint. Commands to gated CLIs keep it. */
+    private fun isPermission() = req.optString("kind") == "permission"
+
+    private fun yes() {
+        send(JSONObject().put("type", "response").put("id", req.optString("id")).put("decision", "approve"), "Allowed", Ui.OK)
     }
 
     private fun secondsLeft() = req.optLong("expiresAt") - System.currentTimeMillis() / 1000

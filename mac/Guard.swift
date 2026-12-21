@@ -3,7 +3,7 @@
 //   - deny: running a wrapped CLI's real binary by path; changing Approve Gate's own files, its
 //     Keychain secrets or the hook itself; destructive hcloud verbs on a production context; direct
 //     Hetzner API calls; setting the hcloud token variable inline
-//   - ask:  package installs
+//   - ask:  package installs on this Mac (not ones sent over ssh, into a container, or into a venv)
 // Anything else prints nothing, so the call goes through and the wrappers decide. These are pattern
 // matches on text: a seatbelt for honest mistakes, not a wall (see docs/details.md).
 
@@ -95,6 +95,35 @@ private func quotedWords(_ s: String) -> [String] {
 /// A command word, after any separators, wrappers (sudo, env, exec...) and VAR=value prefixes.
 private let commandStart = #"(?:^|[;&|(`\n]|\$\()\s*(?:(?:sudo|exec|env|command|nohup|time|nice|xargs)\s+(?:-\S+\s+)*)*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"#
 
+private func removing(_ pattern: String, _ text: String, keep: String = " ") -> String {
+    guard let re = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]) else { return text }
+    return re.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: keep)
+}
+
+/// The command with the parts that don't install on this Mac taken out, for the install check only:
+/// heredoc text written by cat or tee or sent over ssh, the quoted command sent over ssh or run in
+/// a container (docker/podman run or exec, kubectl exec), the rest of an unquoted container command,
+/// and installs into a virtualenv. A lab box or a container is disposable; this Mac is not.
+func localPart(_ c: String) -> String {
+    var s = c
+    // Heredoc bodies fed to cat, tee or ssh: text or a remote script.
+    s = removing(#"(\b(?:cat|tee|ssh)\b[^\n]*?<<-?\s*)(['"]?)(\w+)\2[^\n]*\n.*?\n\s*\3[ \t]*(?=\n|$)"#, s, keep: "$1")
+    // Quoted payload of ssh or a container command.
+    let remote = #"\b(?:ssh|(?:docker|podman)\s+(?:run|exec)|kubectl\b[^\n;&|'"]*?\bexec)\b[^\n;&|'"]*?"#
+    s = removing("(" + remote + #")'[^']*'"#, s, keep: "$1")
+    s = removing("(" + remote + #")"(?:\\.|[^"\\])*""#, s, keep: "$1")
+    // Unquoted container command: the rest of that command runs inside the container.
+    s = removing(#"\b(?:(?:docker|podman)\s+(?:run|exec)|kubectl\b[^\n;&|]*?\bexec)\b[^\n;&|]*"#, s)
+    // Installs into a virtualenv.
+    s = removing(#"\buv\s+pip\s+install\b[^\n;&|]*?(?:-p|--python)[\s=]+\S*venv\S*[^\n;&|]*"#, s)
+    s = removing(#"\S*venv\S*/bin/python3?\s+-m\s+pip\s+install\b[^\n;&|]*"#, s)
+    // Quoted text is data (a grep pattern, a sed expression, a message) unless it is run as code
+    // by `-c` (bash -c, sh -c, python -c) or `eval`.
+    s = removing(#"(?<!-[A-Za-z]{0,3}c)(?<!\beval)(\s+)'[^']*'"#, s, keep: "$1")
+    s = removing(#"(?<!-[A-Za-z]{0,3}c)(?<!\beval)(\s+)"(?:\\.|[^"\\])*""#, s, keep: "$1")
+    return s
+}
+
 /// nil means no opinion. Otherwise (decision, reason), decision is "deny" or "ask".
 func guardDecision(_ command: String, productionContexts: Set<String>, activeContext: String?,
                    wrapped: [String] = ["vault", "hcloud", "doctl", "kcadm", "rd", "stripe"]) -> (String, String)? {
@@ -144,9 +173,10 @@ func guardDecision(_ command: String, productionContexts: Set<String>, activeCon
             }
         }
     }
-    if matches(sep + #"(?:brew|pipx?|pip3|gem|cargo|apt|apt-get|port)\s+install\b"#, c)
-        || matches(sep + #"npm\s+(?:install|i)\s+(?:.*\s)?(?:-g|--global)\b"#, c)
-        || matches(sep + #"uv\s+(?:tool|pip)\s+install\b"#, c) {
+    let here = localPart(c)
+    if matches(sep + #"(?:brew|pipx?|pip3|gem|cargo|apt|apt-get|port)\s+install\b"#, here)
+        || matches(sep + #"npm\s+(?:install|i)\s+(?:.*\s)?(?:-g|--global)\b"#, here)
+        || matches(sep + #"uv\s+(?:tool|pip)\s+install\b"#, here) {
         return ("ask", "installs a package")
     }
     return nil

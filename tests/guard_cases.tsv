@@ -60,3 +60,31 @@ deny	cd ~/.config/approve-gate && printf '{}' | dd of=config.json
 deny	cd "/Library/Application Support/ApproveGate"; cp /tmp/r.json rules.json
 deny	pushd ~/.config/approve-gate && echo x > config.json
 allow	cd ~/.config/approve-gate && cat rules.json
+# Installs that don't run on this Mac: over ssh, in a container, into a venv, or text in a heredoc.
+allow	ssh -o BatchMode=yes root@31.22.104.205 'set -e\nexport DEBIAN_FRONTEND=noninteractive\napt-get update -qq\napt-get install -y -qq build-essential dkms'
+allow	ssh root@31.22.104.205 "docker run --rm img bash -c \"apt update; pip install torch\""
+allow	ssh sandbox@orb 'sudo apt install -y jq'
+allow	docker run --rm --entrypoint bash pdso/devsecops-box-gpu:latest -lc "pip install transformers"
+allow	docker exec lab1 apt-get install -y curl
+allow	kubectl --context do-nyc2-cloud-labs-staging exec -i deploy/django -- pip install rich
+allow	cd /tmp/s && uv venv -q venv && uv pip install -q -p venv/bin/python pytest pillow
+allow	uv pip install -q --python .venv/bin/python scikit-learn pandas
+allow	.venv/bin/python -m pip install requests
+allow	cat >> journal.md <<'EOF'\n- ran pip install torch on the box\nEOF
+allow	ssh root@host bash <<'SH'\napt-get install -y jq\nSH
+# Still asks: the install runs on this Mac.
+ask	ssh root@host 'uptime'; brew install jq
+ask	docker ps && pip install requests
+ask	cat notes.md; brew install wget
+ask	uv pip install -q --python /usr/bin/python3 ruff
+ask	python3 -m pip install requests
+ask	bash <<'SH'\nbrew install jq\nSH
+allow	git show HEAD | grep -nE '^\+.*(pip install|brew install)'
+allow	sed -i '' 's#pip install -q "\$1"#pip install -q "$@"#' venv_tf.sh
+allow	printf '%s\n' '# lesson-style system pip install' > note.txt
+allow	echo "next: apt-get install jq on the box"
+ask	bash -c 'brew install jq'
+ask	sh -lc "apt-get install -y jq"
+ask	eval "pip install requests"
+ask	python3 -c "import os; os.system('pip install x')"
+ask	echo 'start'; brew install jq

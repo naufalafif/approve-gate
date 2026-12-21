@@ -14,6 +14,7 @@ while IFS=$'\t' read -r want cli args; do
 done < <(grep -v '^#' tests/gate_cases.tsv)
 
 while IFS=$'\t' read -r want cmd; do
+  cmd=${cmd//\\n/$'\n'}  # a literal \n in a case is a line break
   out=$(jq -n --arg c "$cmd" '{tool_input:{command:$c}}' | "$bin" hook --rules mac/rules.example.json --hcloud-active staging)
   got=$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty')
   got=${got:-allow}

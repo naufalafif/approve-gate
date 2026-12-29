@@ -40,6 +40,7 @@ jobs:
           swiftc -O -D APPROVE_TEST mac/*.swift -o mac/approve-test
           codesign --force --sign - --options runtime mac/approve-test
           tests/e2e.sh
+          tests/window.sh
 
   android:
     name: Android lint and build

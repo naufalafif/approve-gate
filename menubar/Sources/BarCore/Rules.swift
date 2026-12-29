@@ -26,7 +26,11 @@ public struct RulesDoc: Codable, Equatable {
     public struct Approval: Codable, Equatable {
         public var timeoutSeconds: Int?
         public var askOnMac: Bool?
-        public init(timeoutSeconds: Int?, askOnMac: Bool?) { self.timeoutSeconds = timeoutSeconds; self.askOnMac = askOnMac }
+        /// Timed prompts: one approval allows every gated command for this many seconds. nil: every one asks.
+        public var windowSeconds: Int?
+        public init(timeoutSeconds: Int? = nil, askOnMac: Bool? = nil, windowSeconds: Int? = nil) {
+            self.timeoutSeconds = timeoutSeconds; self.askOnMac = askOnMac; self.windowSeconds = windowSeconds
+        }
     }
 
     public struct Relay: Codable, Equatable {
@@ -48,6 +52,13 @@ public struct RulesDoc: Codable, Equatable {
 
     public var timeout: Int { approval?.timeoutSeconds ?? 90 }
     public var askOnMac: Bool { approval?.askOnMac ?? true }
+
+    /// Changes one approval setting and keeps the others.
+    public mutating func editApproval(_ edit: (inout Approval) -> Void) {
+        var a = approval ?? Approval()
+        edit(&a)
+        approval = a == Approval() ? nil : a
+    }
 
     public func encoded() throws -> Data {
         let enc = JSONEncoder()

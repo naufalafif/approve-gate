@@ -21,7 +21,7 @@ test-build:
 
 # Pair, approve, deny, forged signature, no answer, unpair, over the real relay with the fake phone.
 e2e: build test-build
-	tests/e2e.sh
+	tests/window.sh & w=$$!; tests/e2e.sh; e=$$?; wait $$w && exit $$e
 
 # One binary: ~/bin/approve. The wrapped CLIs are symlinks to it in ~/.local/bin/touchid-wrap,
 # which wrapper-path.sh keeps first on PATH. Rules are copied once and then edited in place.

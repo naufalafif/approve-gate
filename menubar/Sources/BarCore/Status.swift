@@ -103,6 +103,7 @@ public func describe(_ d: GateStatus.Decision, timeZone: TimeZone = .current) ->
     let via = switch d.via {
     case "phone": " on phone"
     case "mac": " on Mac"
+    case "window": ", timed"
     default: ""
     }
     return "\(when)  \(d.cli ?? "?")  \(d.decision ?? "?")\(via)"

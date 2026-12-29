@@ -38,6 +38,25 @@ protocol, what it does and does not protect against, every command, and the chec
   excluded from backups. Pairing links open only from the in-app scanner or adb, not from web pages.
 - **Failing closed.** A deny, a timeout (90 s by default) or an unreachable relay stops the command.
 
+## Timed approvals
+
+`approve rules prompt timed [SECONDS]` (5 to 3600, default 30) makes one approval cover every gated
+command for that long. `approve rules prompt always` is the default: every gated command asks.
+
+- **It covers all gated commands, whoever runs them:** another terminal or another Claude session too,
+  and production targets. Keep the time short. Both prompts say "Also allows every gated command for
+  the next 30 s" (phone app 0.2.5 or later).
+- **The time is fixed.** It counts from the approval, and running commands does not extend it. A command
+  that was already asking when the window opened still waits for its own answer.
+- **What still asks:** changes to the rules, the pairing or secrets, and a call with an always-ask argument
+  (such as `--server`) to a CLI that gets a broker secret, since that could send the secret elsewhere.
+  Claude's own Yes / No prompts are separate: they neither open a window nor use one. The Claude Code
+  hook still blocks what it blocks.
+- **Where it lives.** Only in the settings helper's memory, which only the root-owned approve can reach, so
+  another program cannot open one. A settings change, a restart of the helper or a reboot closes it.
+  Without the helper (user mode) every gated command asks.
+- **The log** shows these calls as `decision=approved via=window`.
+
 ## Locking it down: system mode and the credential broker
 
 A program running as you can do anything your account can. Two features take that away step by step:
@@ -149,6 +168,7 @@ approve rules disable kubectl              approve rules enable kubectl    # pau
 approve rules ask kubectl always|reads
 approve rules free kubectl add|rm 'rollout status*'      approve rules free kubectl reset
 approve rules gated-arg kubectl add|rm '--context*'
+approve rules prompt always|timed [SECONDS]   # ask every time, or one approval covers the next seconds
 approve rules timeout 60                   approve rules ask-on-mac on|off
 approve rules production add|rm WORD...    approve rules relay https://relay.example|default
 approve rules install FILE                 # several changes in one prompt
@@ -189,6 +209,8 @@ file and every folder above it must be root-owned and not writable by others (a 
   deny, forged signature, no answer, hidden characters, long commands, and approval for re-pairing and
   unpairing, and every `approve rules` change (gating off and on, links, hook, diff, refusals). It never runs the installed binary or touches the real pairing, and fails if the shipped
   binary contains the test-only overrides.
+- `tests/window.sh`: timed approvals with the same test build and fake phone: what a window covers, what
+  still asks, expiry, and that no other program can open one. `make e2e` runs it beside `e2e.sh`.
 - The Android app is tested by hand on an emulator with an enrolled fingerprint and on a physical phone.
 
 ## Your own relay on Cloudflare

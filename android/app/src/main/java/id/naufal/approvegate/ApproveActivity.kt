@@ -83,6 +83,9 @@ class ApproveActivity : AppCompatActivity() {
         cmd.addView(Ui.text(c, req.optString("command"), 15f, mono = true).apply { setTextIsSelectable(true) })
         col.addView(cmd)
 
+        // Timed prompts: this approval covers more than the command above, so say it next to it.
+        allows()?.let { col.addView(Ui.text(c, it, 15f, Ui.PURPLE, bold = true), Ui.lp(c, top = 12)) }
+
         val details = Ui.card(c, android.graphics.Color.WHITE, Ui.LINE)
         var first = true
         fun row(name: String, value: String) {
@@ -123,6 +126,9 @@ class ApproveActivity : AppCompatActivity() {
     /** A Claude permission prompt: plain Yes / No, no fingerprint. Commands to gated CLIs keep it. */
     private fun isPermission() = req.optString("kind") == "permission"
 
+    /** What else this approval allows (timed prompts), as worded by the Mac; null when nothing. */
+    private fun allows() = req.optString("allows").takeIf { it.isNotBlank() }
+
     private fun yes() {
         send(JSONObject().put("type", "response").put("id", req.optString("id")).put("decision", "approve"), "Allowed", Ui.OK)
     }
@@ -158,7 +164,7 @@ class ApproveActivity : AppCompatActivity() {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle((if (req.optBoolean("production")) "PRODUCTION: " else "") + "Approve ${req.optString("cli")}")
             .setSubtitle(req.optString("target").ifBlank { req.optString("host") })
-            .setDescription(if (cmd.length > 220) cmd.take(220) + "…" else cmd)
+            .setDescription((allows()?.let { "$it\n\n" } ?: "") + if (cmd.length > 220) cmd.take(220) + "…" else cmd)
             .setNegativeButtonText("Cancel")
             .setAllowedAuthenticators(BIOMETRIC_STRONG)
             .setConfirmationRequired(true)

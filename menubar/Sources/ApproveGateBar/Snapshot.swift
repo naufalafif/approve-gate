@@ -22,6 +22,7 @@ enum Snapshot {
             ("2-commands", AnyView(CommandsPage())),
             ("2b-commands-off", AnyView(CommandsPage())),
             ("3-approval", AnyView(ApprovalPage())),
+            ("3b-approval-timed", AnyView(ApprovalPage())),
             ("4-phone", AnyView(PhonePage())),
             ("5-secrets", AnyView(SecretsPage())),
             ("6-claude", AnyView(ClaudePage())),
@@ -34,6 +35,8 @@ enum Snapshot {
             // The same page with the first command's gating turned off, in the draft only (never saved).
             if name == "2b-commands-off", let first = store.draft?.clis.keys.sorted().first { store.update(first) { $0.disabled = true } }
             if name == "3-approval" { store.revert() }
+            if name == "3b-approval-timed" { store.draft?.editApproval { $0.windowSeconds = 30 } }
+            if name == "4-phone" { store.revert() }
             let size = name == "8-add-command" ? NSSize(width: 600, height: 470) : name.hasPrefix("9") ? NSSize(width: 420, height: 470) : NSSize(width: 720, height: 640)
             let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height)
                 .background(Color(nsColor: .windowBackgroundColor))

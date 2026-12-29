@@ -67,6 +67,18 @@ public struct RulesDoc: Codable, Equatable {
     }
 }
 
+/// Lengths offered for timed prompts, plus the current one if it was set to something else.
+public func windowChoices(current: Int?) -> [Int] {
+    Set([10, 30, 60, 120, 300, 600, 900, 1800, 3600] + [current].compactMap { $0 }).sorted()
+}
+
+/// "30 seconds", "1 minute", "5 minutes", "1 hour"; "Always" for nil (every gated command asks).
+public func windowLabel(_ s: Int?) -> String {
+    guard let s else { return "Always" }
+    func unit(_ n: Int, _ name: String) -> String { "\(n) \(name)\(n == 1 ? "" : "s")" }
+    return s % 3600 == 0 ? unit(s / 3600, "hour") : s % 60 == 0 ? unit(s / 60, "minute") : unit(s, "second")
+}
+
 /// What approve would do with a call, and why. Same logic as approve's gateDecision.
 public struct Verdict: Equatable {
     public enum Kind: Equatable { case runs, asks }

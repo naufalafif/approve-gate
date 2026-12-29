@@ -64,6 +64,8 @@ serve approve; rules prompt timed 20
 check "timed 20 saved, and the prompt said what it does" "20 yes" "$(window) $(yn grep -q '"reason":"let one approval allow every gated command for 20 s"' "$work/phone.log")"
 check "rules show names the mode" yes "$("$bin" rules show | yn grep -q '^Prompts: timed, one approval allows every gated command for 20 s$')"
 
+check "status --json tells the menu bar the length" 20 "$("$bin" status --json | jq .windowSeconds)"
+
 serve deny; a=$(ran plain x)
 serve deny; b=$(ran plain x)
 check "timed: a denied command opens nothing" "blocked blocked" "$a $b"

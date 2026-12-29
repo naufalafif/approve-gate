@@ -197,7 +197,7 @@ struct ApprovalPage: View {
                     if let window {
                         Row(icon: "hourglass", tint: .indigo, title: "One approval lasts", caption: "Counted from the approval; later commands do not extend it.") {
                             Picker("", selection: Binding(get: { window }, set: { setWindow($0) })) {
-                                ForEach(Set(Self.windowChoices + [window]).sorted(), id: \.self) { Text(windowLabel($0)).tag($0) }
+                                ForEach(windowChoices(current: window), id: \.self) { Text(windowLabel($0)).tag($0) }
                             }.labelsHidden().frame(width: 130)
                         }
                     }
@@ -234,12 +234,6 @@ struct ApprovalPage: View {
 
     private func setWindow(_ v: Int?) {
         store.draft?.editApproval { $0.windowSeconds = v }
-    }
-
-    private static let windowChoices = [10, 30, 60, 120, 300, 600, 900, 1800, 3600]
-
-    private func windowLabel(_ s: Int) -> String {
-        s < 60 ? "\(s) seconds" : s == 60 ? "1 minute" : s % 60 == 0 ? "\(s / 60) minutes" : "\(s) seconds"
     }
 }
 

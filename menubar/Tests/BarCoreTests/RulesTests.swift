@@ -27,6 +27,12 @@ final class RulesTests: XCTestCase {
         XCTAssertNil(r.approval)
     }
 
+    func testWindowLabelsAndChoices() {
+        XCTAssertEqual([nil, 10, 60, 90, 300, 3600].map(windowLabel), ["Always", "10 seconds", "1 minute", "90 seconds", "5 minutes", "1 hour"])
+        XCTAssertEqual(windowChoices(current: 45).prefix(4), [10, 30, 45, 60])
+        XCTAssertFalse(windowChoices(current: nil).contains(45))
+    }
+
     // Same decisions as approve's own tests (tests/gate_cases.tsv).
     func testVerdictsMatchApprove() throws {
         let r = try rules()

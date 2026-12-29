@@ -29,6 +29,8 @@ public struct GateStatus: Decodable, Equatable {
     public var rootCopyOutdated: Bool?
     public var rulesOK: Bool
     public var rulesPath: String
+    /// Timed prompts: how long one approval lasts. nil: every gated command asks.
+    public var windowSeconds: Int?
     public var clis: [CLI]
     public var hook: [String: Bool]
     public var recent: [Decision]

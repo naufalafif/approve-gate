@@ -40,6 +40,7 @@ protocol, what it does and does not protect against, every command, and the chec
 
 ## Timed approvals
 
+Pick it from the menu bar icon (Ask for Approval) or in Settings → Approval. On the command line,
 `approve rules prompt timed [SECONDS]` (5 to 3600, default 30) makes one approval cover every gated
 command for that long. `approve rules prompt always` is the default: every gated command asks.
 

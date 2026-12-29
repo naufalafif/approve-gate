@@ -8,7 +8,7 @@
 
 import Foundation
 
-let approveVersion = "0.8.1"
+let approveVersion = "0.9.0"
 #if APPROVE_TEST
 // Test build: the "root-owned" install goes into the test folder, owned by you (tests/e2e.sh).
 let systemBinary = "\(configDir)/libexec/approve-gate/approve"

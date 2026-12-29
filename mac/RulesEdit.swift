@@ -16,6 +16,8 @@ usage: approve rules COMMAND
   free CLI add|rm PATTERN... | reset   read-only patterns (reset: back to the suggested list)
   gated-arg CLI add|rm PATTERN...      arguments that always ask, e.g. --server*
   timeout SECONDS                      time to answer an approval (10-300)
+  prompt always | timed [SECONDS]      ask for every gated command, or let one approval allow them
+                                       all for a while (5-3600 seconds, default 30)
   ask-on-mac on|off                    Touch ID on the Mac as well as the phone
   production add|rm WORD...            words that mark a target as production
   relay URL|default                    relay `approve pair` uses
@@ -207,7 +209,19 @@ func describeRulesChange(old: Data?, new: Data) -> String {
         parts.append("gate \(k)" + (d.isEmpty ? "" : " (" + d.joined(separator: ", ") + ")"))
     }
     for k in Set(o.keys).union(n.keys).subtracting(["clis", "_comment"]).sorted() where !same(o[k], n[k]) {
-        parts.append("\(k) \(show(o[k])) -> \(show(n[k]))")
+        var (was, now) = (o[k], n[k])
+        if k == "approval" {
+            // In words, not as a number in JSON: this one decides how much a single approval allows.
+            var a = was as? JSON ?? [:], b = now as? JSON ?? [:]
+            if !same(a["windowSeconds"], b["windowSeconds"]) {
+                parts.append((b["windowSeconds"] as? Int).map { "one approval allows every gated command for \(durationText($0))" }
+                    ?? "ask for every gated command")
+            }
+            a["windowSeconds"] = nil; b["windowSeconds"] = nil
+            if same(a, b) { continue }
+            (was, now) = (a, b)
+        }
+        parts.append("\(k) \(show(was)) -> \(show(now))")
     }
     return visible(parts.joined(separator: "; "))
 }
@@ -359,6 +373,26 @@ func runRules(_ argv: [String]) -> Never {
             o["approval"] = ap
         }
 
+    case "prompt":
+        let usage = "prompt always | timed [SECONDS]"
+        switch arg(0, usage) {
+        case "always" where a.count == 1:
+            change("ask for every gated command") { o in
+                guard var ap = o["approval"] as? JSON else { return }
+                ap["windowSeconds"] = nil
+                o["approval"] = ap.isEmpty ? nil : ap
+            }
+        case "timed" where a.count <= 2:
+            guard let s = Int(a.count == 2 ? a[1] : "30"), windowRange.contains(s) else { die("timed is 5 to 3600 seconds") }
+            change("let one approval allow every gated command for \(durationText(s))") { o in
+                var ap = o["approval"] as? JSON ?? [:]
+                ap["windowSeconds"] = s
+                o["approval"] = ap
+            }
+        default:
+            die("usage: approve rules \(usage)")
+        }
+
     case "ask-on-mac":
         let v = arg(0, "ask-on-mac on|off")
         guard v == "on" || v == "off" else { die("usage: approve rules ask-on-mac on|off") }
@@ -413,6 +447,10 @@ private func printRules(cli: String?, json: Bool) {
     let ap = o["approval"] as? JSON ?? [:]
     print("Rules: \(rulesPath)")
     print("Approval: wait \(ap["timeoutSeconds"] as? Int ?? 90) s, Touch ID on the Mac \((ap["askOnMac"] as? Bool ?? true) ? "on" : "off")")
+    let window = windowSeconds(loadRules())
+    print("Prompts: " + (window.map { "timed, one approval allows every gated command for \(durationText($0))"
+        + (systemMode && helperAvailable ? "" : " (needs the settings helper, so every one asks for now; run approve setup)") }
+        ?? "always, every gated command asks"))
     print("Production words: " + shown(list(o["production"])))
     print("Relay for pairing: " + (((o["relay"] as? JSON)?["server"] as? String) ?? "default (https://ntfy.sh)"))
     print("Commands:")

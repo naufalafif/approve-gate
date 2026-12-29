@@ -102,6 +102,10 @@ sequenceDiagram
 
 First answer wins. Deny, or no answer within 90 seconds, and the command doesn't run.
 
+**Always or timed.** By default every gated command asks. With `approve rules prompt timed 30` (or
+the menu bar icon → Ask for Approval), one approval lets every gated command run for the next 30 seconds; both prompts
+say so. `approve rules prompt always` goes back. [What a timed approval covers](docs/details.md#timed-approvals).
+
 ## 4. Why you can trust it
 
 ```mermaid

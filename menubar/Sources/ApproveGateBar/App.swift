@@ -37,6 +37,8 @@ final class Monitor: ObservableObject {
     @Published var report: Report?
     @Published var error: String?
     @Published var checkedAt: Date?
+    /// Why the last "Ask for approval" pick in the menu was not saved.
+    @Published var promptError: String?
     private var loop: Task<Void, Never>?
 
     init() {
@@ -65,6 +67,7 @@ func printMenu(_ approve: String?) {
     let r = Report(s, resolved: resolved, linkDir: linkDir)
     print(r.problems == 0 ? "Approve Gate: ready" : "Approve Gate: \(r.problems) need attention")
     for f in r.findings { print("\(f.problem ? "⚠" : "✓") \(f.text)") }
+    print("Ask for approval: \(s.windowSeconds.map { "once per \(windowLabel($0))" } ?? "always")")
     print("Recent:")
     for d in s.recent { print("  \(describe(d))") }
 }
@@ -126,6 +129,22 @@ struct MenuContent: View {
             }
         } else {
             Text("Approve Gate: checking…")
+        }
+        if let s = monitor.status, s.rulesOK {
+            Divider()
+            Picker("Ask for Approval: \(s.windowSeconds.map { "Once per \(windowLabel($0))" } ?? "Always")", selection: Binding(
+                get: { s.windowSeconds },
+                set: { pick in
+                    guard pick != s.windowSeconds else { return }
+                    monitor.promptError = nil
+                    Task { monitor.promptError = await Store.shared.setWindow(pick) }
+                })) {
+                Text("Always").tag(Int?.none)
+                Divider()
+                ForEach(windowChoices(current: s.windowSeconds), id: \.self) { Text("Once per \(windowLabel($0))").tag(Int?.some($0)) }
+            }
+            .pickerStyle(.menu)
+            if let e = monitor.promptError { Label("Not changed: \(e)", systemImage: "exclamationmark.triangle") }
         }
         if let recent = monitor.status?.recent, !recent.isEmpty {
             Divider()

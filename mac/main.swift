@@ -9,7 +9,7 @@
 //   approve hook                         Claude Code PreToolUse hook for Bash (reads JSON on stdin)
 //   approve link [DIR]                   link the wrapped CLIs in DIR to this program
 //   approve secret set NAME | rm NAME | list   Keychain secrets for the credential broker
-//   approve rules show|add|remove|disable|enable|ask|free|gated-arg|timeout|ask-on-mac|production|relay|install
+//   approve rules show|add|remove|disable|enable|ask|free|gated-arg|timeout|prompt|ask-on-mac|production|relay|install
 //                                        read or change the rules (`approve rules help`); changes go
 //                                        through the admin prompt in system mode, a terminal in user mode
 //   approve hook install                 turn the Claude Code hooks on in ~/.claude/settings.json

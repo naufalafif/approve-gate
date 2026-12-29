@@ -54,6 +54,9 @@ func helperWrite(_ data: Data?, _ dest: String) throws {
 /// A request to the helper's secret store (secret-get returns the value in base64, secret-list the names).
 func helperSecret(_ msg: [String: Any]) throws -> String { try helperCall(msg) }
 
+/// A request about the timed-approval window (Window.swift).
+func helperRequest(_ msg: [String: Any]) throws -> String { try helperCall(msg) }
+
 /// Asks for approval of a settings change (Touch ID or the phone), naming the change.
 /// Returns request()'s exit code: 0 approved, 1 denied, 2 no answer, 3 Touch ID unavailable.
 func approveSettingsChange(_ what: String) -> Int32 {
@@ -96,6 +99,11 @@ private func serve(_ c: Int32) -> String {
     }
     let body = readAll(c, limit: 4 << 20)
     guard let msg = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return "error: bad request" }
+    if let op = msg["op"] as? String, op.hasPrefix("window-") {
+        var uid = uid_t(), gid = gid_t()
+        guard getpeereid(c, &uid, &gid) == 0 else { return "error: no caller identity" }
+        return serveWindow(op, msg, uid: uid)
+    }
     if let op = msg["op"] as? String { return serveSecret(op, msg) }
     guard let dest = msg["dest"] as? String else { return "error: bad request" }
     var data: Data?
@@ -104,6 +112,7 @@ private func serve(_ c: Int32) -> String {
         data = d
     }
     do {
+        closeWindows()
         try installSettingsFile(data, dest)
         helperLog("wrote \(dest)")
         return "ok"

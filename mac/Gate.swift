@@ -34,6 +34,8 @@ struct ApprovalSettings: Codable {
     var timeoutSeconds: Int?
     /// Also show the Touch ID prompt on the Mac (default true). Off: phone only, while one is paired.
     var askOnMac: Bool?
+    /// Timed prompts: one approval allows every gated command for this many seconds (5-3600). Absent: every one asks.
+    var windowSeconds: Int?
 }
 
 struct RelaySettings: Codable {
@@ -84,13 +86,15 @@ func gatedArgMatch(_ pattern: String, _ arg: String) -> Bool {
     return a.dropFirst().prefix { $0.isLetter }.contains(p[1])
 }
 
+func hasGatedArg(_ rule: CLIRule?, _ args: [String]) -> Bool {
+    args.contains { arg in (rule?.gatedArgs ?? []).contains { gatedArgMatch($0, arg) } }
+}
+
 /// "free" or "gated". Free patterns match word by word (freeMatch). No rules,
 /// or a CLI without rules, means gated. A gated argument makes the whole call gated.
 func gateDecision(cli: String, args: [String], rules: Rules?) -> String {
     guard let rule = rules?.clis[cli] else { return "gated" }
-    for arg in args {
-        for pattern in rule.gatedArgs ?? [] where gatedArgMatch(pattern, arg) { return "gated" }
-    }
+    if hasGatedArg(rule, args) { return "gated" }
     for pattern in rule.free ?? [] where freeMatch(pattern, args) {
         return "free"
     }
@@ -248,8 +252,14 @@ func runWrapped(_ name: String, _ args: [String]) async -> Never {
         log(name, commandText(name, args), "free", "-", caller)
         execReal(real, args, env: brokerEnvironment(name, rule))
     }
-    switch await request(cli: name, args: args) {
+    let window = usableWindow(rule, args, rules)
+    if window != nil, windowIsOpen() {
+        log(name, commandText(name, args), "approved", "window", caller)
+        execReal(real, args, env: brokerEnvironment(name, rule))
+    }
+    switch await request(cli: name, args: args, window: window) {
     case 0:
+        if let window { openWindow(window) }
         execReal(real, args, env: brokerEnvironment(name, rule))
     case 1, 2:
         die("not approved", 1)

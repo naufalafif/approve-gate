@@ -186,11 +186,27 @@ struct ApprovalPage: View {
                     } minimumValueLabel: { Text("15 s").font(.caption) } maximumValueLabel: { Text("5 min").font(.caption) }
                     .padding(.leading, 38)
                 }
+                Card(title: "How often to ask") {
+                    Row(icon: "repeat", tint: .indigo, title: "Ask for approval",
+                        caption: window == nil ? "Every gated command asks."
+                            : "After you approve one command, every gated command runs without asking until the time is up. Settings, pairing and secret changes still ask.") {
+                        Picker("", selection: Binding(get: { window != nil }, set: { setWindow($0 ? 30 : nil) })) {
+                            Text("Always").tag(false); Text("Timed").tag(true)
+                        }.pickerStyle(.segmented).labelsHidden().frame(width: 150)
+                    }
+                    if let window {
+                        Row(icon: "hourglass", tint: .indigo, title: "One approval lasts", caption: "Counted from the approval; later commands do not extend it.") {
+                            Picker("", selection: Binding(get: { window }, set: { setWindow($0) })) {
+                                ForEach(windowChoices(current: window), id: \.self) { Text(windowLabel($0)).tag($0) }
+                            }.labelsHidden().frame(width: 130)
+                        }
+                    }
+                }
                 Card(title: "Where to ask") {
                     Row(icon: "touchid", tint: .pink, title: "Touch ID on this Mac",
                         caption: "Off: only the phone asks while one is paired. Without a phone the Mac always asks.") {
                         Toggle("", isOn: Binding(get: { store.draft?.askOnMac ?? true }, set: { v in
-                            store.draft?.approval = .init(timeoutSeconds: store.draft?.approval?.timeoutSeconds, askOnMac: v)
+                            store.draft?.editApproval { $0.askOnMac = v }
                         })).labelsHidden().toggleStyle(.switch)
                     }
                     Row(icon: "iphone", tint: .purple, title: "Your phone", caption: "Set up under Phone & Relay.")
@@ -211,7 +227,13 @@ struct ApprovalPage: View {
     private var timeout: Int { store.draft?.timeout ?? 90 }
 
     private func setTimeout(_ v: Int) {
-        store.draft?.approval = .init(timeoutSeconds: v, askOnMac: store.draft?.approval?.askOnMac)
+        store.draft?.editApproval { $0.timeoutSeconds = v }
+    }
+
+    private var window: Int? { store.draft?.approval?.windowSeconds }
+
+    private func setWindow(_ v: Int?) {
+        store.draft?.editApproval { $0.windowSeconds = v }
     }
 }
 
@@ -633,7 +655,7 @@ struct ActivityPage: View {
 
     private func label(_ e: LogEntry) -> String {
         switch e.decision {
-        case "approved": e.via == "phone" ? "Approved · phone" : "Approved · Mac"
+        case "approved": e.via == "phone" ? "Approved · phone" : e.via == "window" ? "Approved · timed" : "Approved · Mac"
         case "denied": "Denied"
         case "timeout": "No answer"
         case "free": "Ran freely"

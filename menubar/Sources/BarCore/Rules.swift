@@ -26,7 +26,11 @@ public struct RulesDoc: Codable, Equatable {
     public struct Approval: Codable, Equatable {
         public var timeoutSeconds: Int?
         public var askOnMac: Bool?
-        public init(timeoutSeconds: Int?, askOnMac: Bool?) { self.timeoutSeconds = timeoutSeconds; self.askOnMac = askOnMac }
+        /// Timed prompts: one approval allows every gated command for this many seconds. nil: every one asks.
+        public var windowSeconds: Int?
+        public init(timeoutSeconds: Int? = nil, askOnMac: Bool? = nil, windowSeconds: Int? = nil) {
+            self.timeoutSeconds = timeoutSeconds; self.askOnMac = askOnMac; self.windowSeconds = windowSeconds
+        }
     }
 
     public struct Relay: Codable, Equatable {
@@ -49,11 +53,30 @@ public struct RulesDoc: Codable, Equatable {
     public var timeout: Int { approval?.timeoutSeconds ?? 90 }
     public var askOnMac: Bool { approval?.askOnMac ?? true }
 
+    /// Changes one approval setting and keeps the others.
+    public mutating func editApproval(_ edit: (inout Approval) -> Void) {
+        var a = approval ?? Approval()
+        edit(&a)
+        approval = a == Approval() ? nil : a
+    }
+
     public func encoded() throws -> Data {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try enc.encode(self)
     }
+}
+
+/// Lengths offered for timed prompts, plus the current one if it was set to something else.
+public func windowChoices(current: Int?) -> [Int] {
+    Set([10, 30, 60, 120, 300, 600, 900, 1800, 3600] + [current].compactMap { $0 }).sorted()
+}
+
+/// "30 seconds", "1 minute", "5 minutes", "1 hour"; "Always" for nil (every gated command asks).
+public func windowLabel(_ s: Int?) -> String {
+    guard let s else { return "Always" }
+    func unit(_ n: Int, _ name: String) -> String { "\(n) \(name)\(n == 1 ? "" : "s")" }
+    return s % 3600 == 0 ? unit(s / 3600, "hour") : s % 60 == 0 ? unit(s / 60, "minute") : unit(s, "second")
 }
 
 /// What approve would do with a call, and why. Same logic as approve's gateDecision.

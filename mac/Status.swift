@@ -76,6 +76,7 @@ func statusJSON() async -> Data {
     let rules = loadRules()
     s["rulesOK"] = rules != nil
     s["rulesPath"] = rulesPath
+    if let w = windowSeconds(rules) { s["windowSeconds"] = w } // timed prompts; absent: every gated command asks
     let stored = Set(secretNames())
     s["clis"] = (rules?.clis ?? [:]).keys.sorted().map { name -> [String: Any] in
         let rule = rules?.clis[name]

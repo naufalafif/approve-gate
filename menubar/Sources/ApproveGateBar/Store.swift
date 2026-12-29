@@ -93,6 +93,20 @@ final class Store: ObservableObject {
         await Monitor.shared.refresh()
     }
 
+    /// From the menu: changes only how often to ask, right away (approve asks Touch ID or the phone).
+    /// Returns nil, or why it was not changed. Unsaved edits in the window are kept.
+    func setWindow(_ seconds: Int?) async -> String? {
+        let (code, out) = await approve(["rules", "prompt"] + (seconds.map { ["timed", String($0)] } ?? ["always"]))
+        guard code == 0 else {
+            return out.contains("declined") ? "declined" : out.contains("no answer") ? "no answer in time"
+                : out.contains("usage: approve rules") ? "run approve setup to update approve" : lastLine(out)
+        }
+        saved?.editApproval { $0.windowSeconds = seconds }
+        draft?.editApproval { $0.windowSeconds = seconds }
+        await Monitor.shared.refresh()
+        return nil
+    }
+
     /// Which template CLIs exist on this Mac, as a login shell finds them.
     func detectInstalled() async {
         let names = templates.map(\.name) + (draft?.clis.keys.map { $0 } ?? [])

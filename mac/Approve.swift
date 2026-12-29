@@ -487,7 +487,8 @@ func commandText(_ cli: String, _ args: [String]) -> String {
 
 /// `summary`, for a settings change, replaces the "run …" line with what the change does, and is
 /// also the reason the phone shows (a caller's APPROVE_REASON cannot replace it).
-func request(cli: String, args: [String], summary: String? = nil) async -> Int32 {
+/// `window`: this approval also opens a timed window of that many seconds; both prompts say so.
+func request(cli: String, args: [String], summary: String? = nil, window: Int? = nil) async -> Int32 {
     let env = ProcessInfo.processInfo.environment
     let argsText = commandText(cli, args)
     let tgt = target(cli: cli, args: args)
@@ -507,6 +508,7 @@ func request(cli: String, args: [String], summary: String? = nil) async -> Int32
     var macReason = "run \(argsText.count > 140 ? String(argsText.prefix(140)) + "… (\(argsText.count) characters; full text on the phone and in ~/.approve-gate.log)" : argsText)"
     if !tgt.isEmpty { macReason += "\nTarget: \(tgt)\(prod ? " ⚠️" : "")" }
     if let summary { macReason = "\(summary)\nCommand: \(argsText.prefix(140))" }
+    if let window { macReason += "\n\(windowNotice(window))" }
     macReason += "\nFrom: \(callerLabel)"
     if let reason, summary == nil { macReason += "\nWhy (given by the caller): \(reason)" }
 
@@ -542,6 +544,7 @@ func request(cli: String, args: [String], summary: String? = nil) async -> Int32
         "expiresAt": now + Int(timeoutSeconds),
     ]
     if let reason { req["reason"] = reason }
+    if let window { req["allows"] = windowNotice(window) }
     let plain = try! JSONSerialization.data(withJSONObject: req, options: [.sortedKeys])
 
     let outcome: Outcome = await withTaskGroup(of: Outcome?.self) { g in

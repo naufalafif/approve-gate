@@ -16,6 +16,23 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(r.askOnMac)
     }
 
+    func testApprovalEditsKeepOtherSettings() throws {
+        var r = try rules()
+        r.editApproval { $0.windowSeconds = 30 }
+        r.editApproval { $0.timeoutSeconds = 60 }
+        r.editApproval { $0.askOnMac = false }
+        XCTAssertEqual(r.approval, .init(timeoutSeconds: 60, askOnMac: false, windowSeconds: 30))
+        XCTAssertEqual(try JSONDecoder().decode(RulesDoc.self, from: r.encoded()), r)
+        r.editApproval { $0 = .init() }
+        XCTAssertNil(r.approval)
+    }
+
+    func testWindowLabelsAndChoices() {
+        XCTAssertEqual([nil, 10, 60, 90, 300, 3600].map(windowLabel), ["Always", "10 seconds", "1 minute", "90 seconds", "5 minutes", "1 hour"])
+        XCTAssertEqual(windowChoices(current: 45).prefix(4), [10, 30, 45, 60])
+        XCTAssertFalse(windowChoices(current: nil).contains(45))
+    }
+
     // Same decisions as approve's own tests (tests/gate_cases.tsv).
     func testVerdictsMatchApprove() throws {
         let r = try rules()
